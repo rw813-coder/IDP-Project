@@ -1,5 +1,5 @@
 from motor import left_motor, right_motor
-from hall_effect_sensor import determine_pole, package_present
+from hall_effect_sensor import package_present
 import time
 from initialization import check_stop_reset, wait_ms
 from Servo import grab_servo, height_servo
@@ -8,7 +8,7 @@ from ir_sensor import sensor_value
 
 
 def forwards():
-    left_motor.left_speed()
+    left_motor.normal_speed()
     right_motor.normal_speed()
 
 def reverse():
@@ -29,7 +29,7 @@ def forwards_time(timeout_ms, reversing = False):
 
 def veer(veerright = True):
     if veerright:                      ### It HAS veered right, so need to reduce left motor speed
-        left_motor.left_speed()
+        left_motor.normal_speed()
         right_motor.veer_speed()
     else:                              ### Vice versa
         left_motor.veer_speed()
@@ -91,7 +91,7 @@ def leave_line(clockwise, fr, fl, timeout_ms = 3000):
     stop()
     return True
 
-def depot_drive(fr, fl, bl, br, reversing = False, veer_timeout = False):
+def depot_drive(fr, fl, bl, br, reversing = False):
     'Driving along the line for the depot/yard sequences'
 
     if not reversing:
@@ -101,7 +101,7 @@ def depot_drive(fr, fl, bl, br, reversing = False, veer_timeout = False):
             rv, lv = fr.value(), fl.value()  
             if not rv and not lv:
                 break
-            correction(rv, lv, veer_timeout)
+            crazy_correction(rv, lv)
     else:
         while True:
             check_stop_reset()
@@ -130,7 +130,7 @@ def yard_drive(fr, fl, bl, br, reversing = False):
                 flag += 1
             elif (brv or blv) and flag == 1:
                 flag += 1
-            elif (not brv and not blv) and flag == 2:
+            elif not (brv ^ blv) and flag == 2:
                 break
             else:
                 continue
@@ -185,20 +185,21 @@ def corner_turn(bl, br, fr, fl):
         turn_90(rightturn, fr = fr, fl = fl)
         return rightturn
 
-def new_depot_sequence(rightturn, fr, fl, bl, br, entry = False, upper = False):
+def new_depot_sequence(rightturn, fr, fl, bl, br, bay_no, upper = False):
     'Turns into depot, picks up package, and exits depot'
-    if entry:
-        turn_90(rightturn, fr, fl, 5000, differential = False if rightturn else True)  #Turn into depot
+    if bay_no == 0:
+        turn_90(rightturn, fr, fl, 5000, differential = False)  #Turn into depot
+        corrective_rotate(rightturn, fr, fl)
         # if rightturn == False:
-            # forwards_time(600)
-            # rotate_time(rightturn, False, 500)
-            # forwards_time(350)
-            # rotate_time(rightturn, False, 100)
+        #     forwards_time(600)
+        #     rotate_time(rightturn, False, 500)
+        #     forwards_time(350)
+        #     rotate_time(rightturn, False, 100)
             #### rotate_time(not rightturn, False, 100)
             #### forwards_time(600)
     if upper:
         height_servo.lo()
-    depot_drive(fr, fl, bl, br, reversing = False, veer_timeout = True if not rightturn else False)   #Drive until line ends
+    depot_drive(fr, fl, bl, br, reversing = False)   #Drive until line ends
     forwards_time(50)         #Drive forwards a little bit more
     stop()
     package_found = package_present()
@@ -209,9 +210,13 @@ def new_depot_sequence(rightturn, fr, fl, bl, br, entry = False, upper = False):
         if upper:
             height_servo.high()
         depot_drive(fr, fl, bl, br, reversing = True) #Reverse until the three-point junction
-        if entry:
+        if bay_no == 0:
             turn_90(rightturn, fr, fl)           #Turn the opposite way as in entry to the depot
+        elif bay_no == 1:
+            turn_90(rightturn, fr, fl)
+            turn_90(rightturn, fr, fl)
         else:
+            turn_90(rightturn, fr, fl)
             turn_90(rightturn, fr, fl)
             turn_90(rightturn, fr, fl)
     else:                                                                                                                                    
@@ -229,7 +234,8 @@ def new_yard_sequence(rightturn, fr, fl, bl, br, change_dir):
     rotate_time(rightturn, True, 185)
     yard_drive(fr, fl, bl, br)
     stop()                             
-    forwards_time(150, reversing = True)  #Reverse to get the package into the yard
+    forwards_time(170, reversing = True)  #Reverse to get the package into the yard
+    wait_ms(500)
     height_servo.lo()
     wait_ms(1000)
     grab_servo.open()                     #Deposit package
@@ -237,10 +243,11 @@ def new_yard_sequence(rightturn, fr, fl, bl, br, change_dir):
     wait_ms(1000)
     height_servo.high()                           
     yard_drive(fr, fl, bl, br, reversing = True)
+    forwards_time(50)
     leave_line(rightturn if change_dir else not rightturn, fr, fl)            # get off the yard line first
     turn_90(rightturn if change_dir else not rightturn, fr, fl, timeout_ms = 5000, differential = False)       # then find the main line
 
-def junction_function(fr, fl , bl, br, upwards = False):
+def junction_function(fr, fl , bl, br, upwards = False, pole = None):
     flag = 0
     while True:
         check_stop_reset()
@@ -253,7 +260,7 @@ def junction_function(fr, fl , bl, br, upwards = False):
                 wait_ms(25)                         #Can edit this value based on testing
                 blv, brv = bl.value(), br.value()   #Re-read sensors after the sleep
                 if blv and brv:
-                    turn_90(determine_pole() == "north", fr, fl)
+                    turn_90(pole == "north", fr, fl)
                 else:
                     turn_90(brv == 1, fr, fl)
                     stop()
@@ -294,7 +301,7 @@ def upper_depots(fr, fl, bl, br, rightdirection = True):
 
             if not package:
                 if pos < 6:
-                    package = new_depot_sequence(rightdirection, fr, fl, bl, br, entry = pos == 0, upper = True)
+                    package = new_depot_sequence(rightdirection, fr, fl, bl, br, bay_no = pos, upper = True)
                     if not package:
                         pos += 1
                 #### Exit sequence here

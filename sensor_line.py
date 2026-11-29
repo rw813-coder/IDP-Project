@@ -49,7 +49,7 @@ def location_update(location, fr, fl, bl, br, three_step, corner):
     return location
 
 
-def delivery(location, in_pos, package_no, pole, YN, YS, correct_side = False):
+def delivery(location, in_pos, package_no, pole, YN, YS, south, correct_side = False):
     'Delivers the first and second packages, requires package = True and package_no to be 0 or 1'
     while True:
         check_stop_reset()
@@ -106,7 +106,7 @@ def depot_bay_checker(rightturn):
     'Checks all the bays in the depot until package is found'
     bay_no = 0
     while True:
-        found = new_depot_sequence(rightturn, frontr, frontl, backl, backr, bay_no == 0)
+        found = new_depot_sequence(rightturn, frontr, frontl, backl, backr, bay_no)
         if found or bay_no == 5:              # 6 bays: 0 to 5
             break
         bay_no += 1
@@ -144,6 +144,7 @@ def drive():
                         south = not turned_right           
                         start = False
                         location = 1
+                        print(south)
                 else:
                     normal_drive(frontr, frontl)
 
@@ -151,30 +152,34 @@ def drive():
                 if package_no in (0,1):       ### The first two packaged delivered, ends 
                     if package:
                         pole = determine_pole()
-                        in_pos = south and pole == "north" or not south and pole == "south"
+                        in_pos = south and pole == "north" or (not south) and pole == "south"
                         ###if in_pos, needs to switch sides, else stay on same side
-                        location = delivery(location, in_pos, package_no, pole, YN, YS)
+                        location = delivery(location, in_pos, package_no, pole, YN, YS, south)
                         package_no += 1
                         package = False
                         if pole == "south":
                             YS += 1
+                            south = True
                         else:
                             YN += 1
-                        if in_pos:
-                            south = not south 
+                            south = False
+                        # if in_pos:
+                        #     south = not south 
                             #### Required to switch the side, if in_pos is now true it means it switched sides, and if
                             #### in_pos is false it means it is still on the same side
                     else:
                         location = search_for_package(location, in_pos) #in_pos only important for package_no = 1, True for 0
+                        if not in_pos:
+                            south = not south
                         package = True
 
                ## The upper packages
                 elif package_no in (2, 3):
                     if package:
                         pole = determine_pole()
-                        junction_function(frontr, frontl, backl, backr, upwards = True)
+                        junction_function(frontr, frontl, backl, backr, upwards = True, pole = pole)
                         location = 0
-                        location = delivery(location, True, package_no, pole, YN, YS, correct_side = True)
+                        location = delivery(location, True, package_no, pole, YN, YS, south, correct_side = True)
                         ## in_pos always True for turn, correct_side is true to ensure locations counted up
                         package_no += 1
                         package = False
@@ -202,6 +207,7 @@ def drive():
 
     except Stop:
         print("Button stop; press button again to restart")
+        
     finally:
         stop()
         reset_state()

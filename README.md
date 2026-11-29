@@ -11,7 +11,7 @@ BR
 Which are sensors 1, 2, 3 and 4 respectively.
 
 Locations:
-Depot (will eventually be DGN, DGS, DUN, DUS for depot ground north , ..., ..., depot upper south)
+Depot (DGN, DGS, DUN, DUS for depot ground north , ..., ..., depot upper south)
 The depots consist of 6 bays each.
 Yard (YN0, YN1, YS0, YS1)
 Junction
