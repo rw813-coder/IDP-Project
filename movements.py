@@ -91,51 +91,6 @@ def leave_line(clockwise, fr, fl, timeout_ms = 3000):
     stop()
     return True
 
-def depot_drive(fr, fl, bl, br, reversing = False):
-    'Driving along the line for the depot/yard sequences'
-
-    if not reversing:
-
-        while True:
-            check_stop_reset()
-            rv, lv = fr.value(), fl.value()  
-            if not rv and not lv:
-                break
-            crazy_correction(rv, lv)
-    else:
-        while True:
-            check_stop_reset()
-            rv, lv, blv, brv = fr.value(), fl.value(), bl.value(), br.value()
-            if brv or blv:
-                break
-            reverse_correction(rv, lv)
-    stop()
-
-def yard_drive(fr, fl, bl, br, reversing = False):
-    'Driving along the line for the depot/yard sequences'
-    if not reversing:
-        while True:
-            check_stop_reset()
-            rv, lv, blv, brv = fr.value(), fl.value(), bl.value(), br.value()
-            if blv and brv:
-                break
-            correction(rv, lv)
-    else:
-        flag = 0
-        while True:
-            check_stop_reset()
-            rv, lv, blv, brv = fr.value(), fl.value(), bl.value(), br.value()
-            reverse_correction(rv, lv)
-            if not brv and not blv and flag == 0:
-                flag += 1
-            elif (brv or blv) and flag == 1:
-                flag += 1
-            elif not (brv ^ blv) and flag == 2:
-                break
-            else:
-                continue
-    stop()
-
 def spin(clockwise, differential):
     if clockwise:
         left_motor.turn_speed()
@@ -185,11 +140,55 @@ def corner_turn(bl, br, fr, fl):
         turn_90(rightturn, fr = fr, fl = fl)
         return rightturn
 
+def depot_drive(fr, fl, bl, br, reversing = False):
+    'Driving along the line for the depot/yard sequences'
+
+    if not reversing:
+
+        while True:
+            check_stop_reset()
+            rv, lv = fr.value(), fl.value()  
+            if not rv and not lv:
+                break
+            ##crazy_correction(rv, lv)
+            correction(rv, lv)
+    else:
+        while True:
+            check_stop_reset()
+            rv, lv, blv, brv = fr.value(), fl.value(), bl.value(), br.value()
+            if brv or blv:
+                break
+            reverse_correction(rv, lv)
+    stop()
+
+def yard_drive(fr, fl, bl, br, reversing = False):
+    'Driving along the line for the depot/yard sequences'
+    if not reversing:
+        while True:
+            check_stop_reset()
+            rv, lv, blv, brv = fr.value(), fl.value(), bl.value(), br.value()
+            if blv and brv:
+                break
+            correction(rv, lv)
+    else:
+        flag = 0
+        while True:
+            check_stop_reset()
+            rv, lv, blv, brv = fr.value(), fl.value(), bl.value(), br.value()
+            reverse_correction(rv, lv)
+            if not brv and not blv and flag == 0:
+                flag += 1
+            elif (brv or blv) and flag == 1:
+                flag += 1
+            elif not (brv ^ blv) and flag == 2:
+                break
+    stop()
+
 def new_depot_sequence(rightturn, fr, fl, bl, br, bay_no, upper = False):
     'Turns into depot, picks up package, and exits depot'
     if bay_no == 0:
         turn_90(rightturn, fr, fl, 5000, differential = False)  #Turn into depot
-        corrective_rotate(rightturn, fr, fl)
+        ##corrective_rotate(rightturn, fr, fl)
         # if rightturn == False:
         #     forwards_time(600)
         #     rotate_time(rightturn, False, 500)

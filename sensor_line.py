@@ -2,7 +2,7 @@ from machine import Pin
 from movements import stop, normal_drive, corner_turn, new_yard_sequence, new_depot_sequence, upper_depots, junction_function
 import time
 from initialization import button_pressed, check_stop_reset, Stop
-from hall_effect_sensor import determine_pole
+from hall_effect_sensor import read_pole_stable
 from Servo import grab_servo, height_servo
 from led import light_turn_off
 
@@ -151,7 +151,7 @@ def drive():
             else:
                 if package_no in (0,1):       ### The first two packaged delivered, ends 
                     if package:
-                        pole = determine_pole()
+                        pole = read_pole_stable()
                         in_pos = south and pole == "north" or (not south) and pole == "south"
                         ###if in_pos, needs to switch sides, else stay on same side
                         location = delivery(location, in_pos, package_no, pole, YN, YS, south)
@@ -176,7 +176,7 @@ def drive():
                ## The upper packages
                 elif package_no in (2, 3):
                     if package:
-                        pole = determine_pole()
+                        pole = read_pole_stable()
                         junction_function(frontr, frontl, backl, backr, upwards = True, pole = pole)
                         location = 0
                         location = delivery(location, True, package_no, pole, YN, YS, south, correct_side = True)
@@ -207,7 +207,7 @@ def drive():
 
     except Stop:
         print("Button stop; press button again to restart")
-        
+
     finally:
         stop()
         reset_state()
@@ -234,5 +234,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-
