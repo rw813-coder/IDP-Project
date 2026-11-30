@@ -21,14 +21,14 @@ class servo:
        self.servo.duty_u16(duty)
     
     def close(self):
-        self.set_angle(245)
+        self.set_angle(255)
 
     def open(self):
-        self.set_angle(220)
+        self.set_angle(232)
 
     def grab(self):
         ##need grab angle from test
-        self.set_angle(245)
+        self.set_angle(255)
 
     def high(self):
         self.set_angle(110)

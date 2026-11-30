@@ -1,5 +1,5 @@
 from machine import Pin
-from movements import stop, normal_drive, corner_turn, new_yard_sequence, new_depot_sequence, upper_depots, junction_function
+from movements import stop, normal_drive, reverse_correction, corner_turn, new_yard_sequence, new_depot_sequence, upper_depots, junction_function
 import time
 from initialization import button_pressed, check_stop_reset, Stop
 from hall_effect_sensor import read_pole_stable
@@ -51,15 +51,22 @@ def location_update(location, fr, fl, bl, br, three_step, corner):
 
 def delivery(location, in_pos, package_no, pole, YN, YS, south, correct_side = False):
     'Delivers the first and second packages, requires package = True and package_no to be 0 or 1'
+    last = None
     while True:
         check_stop_reset()
         fr, fl, bl, br = frontr.value(), frontl.value(), backl.value(), backr.value()
         three_point = is_three_point(fr, fl, bl, br)
+
+        # state = (location, three_point, in_pos, correct_side)
+        # if state != last:
+        #     print("loc", location, "3pt", three_point, "in_pos", in_pos, "correct_side", correct_side, "pole", pole)
+        #     last = state
+
         ### in_pos means need to switch sides, and then find depot, counting upwards
         if correct_side or not in_pos:              
         ### If correct side, it has already passed the junction, location will become 1 once corner_turn is executed
         ## If in_pos, it doesn't need junction, but location counts down from 3 to 2 or 1.
-            target = YN + 1 if pole == "north" else YS + 1
+            target = YN + 1 if pole == "north" else YS + 1                      
             if three_point and location == target:
                 if package_no == 0:
                     new_yard_sequence(br == 1, frontr, frontl, backl, backr, change_dir = False) 

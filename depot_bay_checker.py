@@ -26,3 +26,33 @@ def upper_depots(fr, fl, bl, br, rightdirection = True):
         normal_drive(fr, fl)
     stop()
     return found
+
+
+def reverse_to_three_point():
+    'Reverse along the line until the next three-point state'
+    while backl.value() or backr.value():          # clear the junction we're still on
+        check_stop_reset()
+        reverse_correction(frontr.value(), frontl.value())
+    while True:
+        check_stop_reset()
+        fr, fl, bl, br = frontr.value(), frontl.value(), backl.value(), backr.value()
+        if is_three_point(fr, fl, bl, br):
+            break
+        reverse_correction(fr, fl)
+    stop()
+
+def depot_bay_checker():
+    'Checks all the bays in the depot until package is found'
+    bay_no = 0
+    while True:
+        check_stop_reset()
+        fr, fl, bl, br = frontr.value(), frontl.value(), backl.value(), backr.value()
+        if is_three_point(fr, fl, bl, br):
+            found = new_depot_sequence(br == 1, frontr, frontl, backl, backr, bay_no)
+            if found or bay_no == 5:
+                break
+            reverse_to_three_point()        # now sitting on the next junction
+            bay_no += 1
+        else:
+            normal_drive(frontr, frontl)
+    # return loop: see below

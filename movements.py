@@ -68,16 +68,24 @@ def reverse_correction(fr, fl):
 
 def crazy_correction(fr, fl, leftward = True):
     if fr == leftward and fl == (not leftward):
-        forwards()
-    elif fr == 0 and fl == 0:
-        veer(veerright = not leftward)
-    else:
         veer(veerright = leftward)
+        wait_ms(50)
+    elif fr == 0 and fl == 0:
+        veer(veerright = leftward)
+        wait_ms(50)
+    else:
+        veer(veerright = not leftward)
+        wait_ms(50)
 
 def normal_drive(fr, fl):
     'using corrective driving (correction function) with constantly updating inputs'
     rv, lv = fr.value(), fl.value()
     correction(fr = rv, fl = lv)
+
+def reverse_drive(fr, fl):
+    'using corrective driving (correction function) with constantly updating inputs'
+    rv, lv = fr.value(), fl.value()
+    reverse_correction(fr = rv, fl = lv)
 
 def leave_line(clockwise, fr, fl, timeout_ms = 3000):
     'Spin in place until neither front sensor sees the line'
@@ -186,16 +194,18 @@ def yard_drive(fr, fl, bl, br, reversing = False):
 
 def new_depot_sequence(rightturn, fr, fl, bl, br, bay_no, upper = False):
     'Turns into depot, picks up package, and exits depot'
-    if bay_no == 0:
-        turn_90(rightturn, fr, fl, 5000, differential = False)  #Turn into depot
-        ##corrective_rotate(rightturn, fr, fl)
-        # if rightturn == False:
-        #     forwards_time(600)
-        #     rotate_time(rightturn, False, 500)
-        #     forwards_time(350)
-        #     rotate_time(rightturn, False, 100)
-            #### rotate_time(not rightturn, False, 100)
-            #### forwards_time(600)
+    if not rightturn:
+        if bay_no == 0:
+            turn_90(rightturn, fr, fl)  #Turn into depot
+            forwards_time(350)
+        else:
+            forwards_time(100)
+        start_t = time.ticks_ms()       # drive forwards for up to 450 ms, or until a front sensor sees the line
+        while time.ticks_diff(time.ticks_ms(), start_t) < 500 and not (fr.value() or fl.value()):
+            check_stop_reset()
+            forwards()
+        stop()
+        turn_90(rightturn, fr, fl)
     if upper:
         height_servo.lo()
     depot_drive(fr, fl, bl, br, reversing = False)   #Drive until line ends
@@ -210,6 +220,7 @@ def new_depot_sequence(rightturn, fr, fl, bl, br, bay_no, upper = False):
             height_servo.high()
         depot_drive(fr, fl, bl, br, reversing = True) #Reverse until the three-point junction
         if bay_no == 0:
+            leave_line(rightturn, fr, fl)
             turn_90(rightturn, fr, fl)           #Turn the opposite way as in entry to the depot
         elif bay_no == 1:
             turn_90(rightturn, fr, fl)
@@ -217,10 +228,9 @@ def new_depot_sequence(rightturn, fr, fl, bl, br, bay_no, upper = False):
         else:
             turn_90(rightturn, fr, fl)
             turn_90(rightturn, fr, fl)
-            turn_90(rightturn, fr, fl)
     else:                                                                                                                                    
         depot_drive(fr, fl, bl, br, reversing = True)    #Reverse until the three-point junction
-        forwards_time(100)
+        forwards_time(200)
         leave_line(not rightturn, fr, fl)
         turn_90(not rightturn, fr, fl) 
     return package_found    
