@@ -202,6 +202,15 @@ def new_depot_sequence(rightturn, fr, fl, bl, br, bay_no, upper = False):
             forwards()
         stop()
         turn_90(rightturn, fr, fl)
+    else:                                             #### Much smaller corrections for the north side depots
+        if bay_no > 1:
+            forwards_time(200)
+            start_t = time.ticks_ms()       # drive forwards for up to 450 ms, or until a front sensor sees the line
+            while time.ticks_diff(time.ticks_ms(), start_t) < 300 and not (fr.value() or fl.value()):
+                check_stop_reset()
+                forwards()
+            stop()
+            turn_90(rightturn, fr, fl)
     depot_drive(fr, fl, bl, br, reversing = False)   #Drive until line ends
     forwards_time(50)         #Drive forwards a little bit more
     stop()
@@ -252,6 +261,7 @@ def new_yard_sequence(rightturn, fr, fl, bl, br, change_dir):
     rotate_time(rightturn if change_dir else not rightturn, True, 200)
     turn_90(rightturn if change_dir else not rightturn, fr, fl, timeout_ms = 5000, differential = False)       # then find the main line
 
+
 def junction_function(fr, fl , bl, br, upwards = False, pole = None):
     flag = 0
     while True:
@@ -262,16 +272,18 @@ def junction_function(fr, fl , bl, br, upwards = False, pole = None):
             if flag == 0 and not brv and not blv:
                 flag = 1
             elif flag == 1 and (brv or blv):
-                wait_ms(25)                         #Can edit this value based on testing
+                wait_ms(25)                         #Can edit this value based on testing - this is time for both sensors to be 1
                 blv, brv = bl.value(), br.value()   #Re-read sensors after the sleep
                 if blv and brv:
                     turn_90(pole == "north", fr, fl)
                 else:
                     right = brv == 1
-                    forwards_time(150)
-                    ###################################
-                    #### Drive forwards until the brv and blv are both 1
-                    #########################################
+
+                    start_t = time.ticks_ms()
+                    while time.ticks_diff(time.ticks_ms(), start_t) < 500:
+                        check_stop_reset()
+                        normal_drive(fr, fl)
+
                     turn_90(right, fr, fl, 5000, differential = True)
                     forwards_time(50, reversing = True)
                     stop()

@@ -1,5 +1,5 @@
 from machine import Pin
-from movements import stop, normal_drive, reverse_correction, corner_turn, new_yard_sequence, new_depot_sequence, upper_depots, junction_function
+from movements import stop, normal_drive, corner_turn, new_yard_sequence, new_depot_sequence, upper_depots, junction_function
 import time
 from initialization import button_pressed, check_stop_reset, Stop
 from hall_effect_sensor import read_pole_stable

@@ -57,3 +57,13 @@ def upper_depots(fr, fl, bl, br, rightdirection = True):
                                    # Using normal_drive as it takes the pin objects (frontr etc) directly
     stop()
     return pos
+
+def drive_to_three_point():
+    'Line-follow forwards until the next three-point state'
+    skip_three_point()                      # get clear of the junction we're still on
+    while True:
+        check_stop_reset()
+        if is_three_point(frontr.value(), frontl.value(), backl.value(), backr.value()):
+            break
+        normal_drive(frontr, frontl)
+    stop()
