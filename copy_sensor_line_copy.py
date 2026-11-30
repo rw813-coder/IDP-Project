@@ -23,6 +23,7 @@ package_no = 0
 location = 0
 in_pos = True
 YN, YS = 0, 0
+bay_no= 0
 
 start = True
 
@@ -90,7 +91,7 @@ def search_for_package(location, in_pos):
         three_point = is_three_point(fr, fl, bl, br)
         if correct_side:
             if three_point and location == 3:
-                depot_bay_checker()
+                depot_bay_checker(bay_no)
                 return 2
                 #package = True after exiting, location set to 2
             else:
@@ -102,29 +103,31 @@ def search_for_package(location, in_pos):
             else:
                 location = location_update(location, fr, fl, bl, br, -1, 0)
 
-def depot_bay_checker():
+def depot_bay_checker(bay_no):
     'Checks all the bays in the depot until package is found'
-    bay_no = 0
+    
     while True:
         check_stop_reset()                                    # search outwards
         fr, fl, bl, br = frontr.value(), frontl.value(), backl.value(), backr.value()
-        if is_three_point(fr, fl, bl, br):
-            found = new_depot_sequence(br == 1, frontr, frontl, backl, backr)
-            skip_three_point()
+        if bay_no == 0:
+            normal_drive(frontr,frontl)
+            found = new_depot_sequence(br == 1,frontr,frontl,backl,backr)
             if found:
                 break
-            bay_no += 1
+            else:
+                bay_no +=1
+        elif bay_no ==        
+            normal_drive(frontr,frontl)
+            found = new_depot_sequence(br == 1,frontr,frontl,backl,backr)
+            if found:
+                break
+            else:
+                bay_no +=1
+
         else:
             normal_drive(frontr, frontl)
 
-    while bay_no > 0:
-        check_stop_reset()
-        fr, fl, bl, br = frontr.value(), frontl.value(), backl.value(), backr.value()
-        if is_three_point(fr, fl, bl, br):
-            skip_three_point()     ###Skip the bays
-            bay_no -= 1
-        else:
-            normal_drive(frontr, frontl)
+    
 
 def drive(): 
     global south, package, package_no, location, start, in_pos, YN, YS

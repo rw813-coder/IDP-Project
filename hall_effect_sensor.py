@@ -24,9 +24,9 @@ def determine_pole():
     #checks what the voltage corresponds to
     
     if voltage >= north_threshold:
-        return "north"
+        return "neither"
     elif voltage <= south_threshold:
-        return "south"
+        return "neither"
     else:
         return "neither"
 

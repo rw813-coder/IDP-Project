@@ -3,8 +3,7 @@ from hall_effect_sensor import determine_pole, package_present
 import time
 from initialization import check_stop_reset, wait_ms
 from Servo import grab_servo, height_servo
-from led import magnetic_field_light, light_turn_off
-
+from copy_sensor_line_copy import bay_no
 
 def forwards():
     left_motor.normal_speed()
@@ -121,20 +120,13 @@ def yard_drive(fr, fl, bl, br, reversing = False):
 
 def spin(clockwise, differential):
     if clockwise:
-        if differential:
-            left_motor.veer_speed() 
-            right_motor.reverse()
-        else:
-            left_motor.turn_speed()        
-            right_motor.off()
+        left_motor.turn_speed()
+        if differential: right_motor.reverse()
+        else:        right_motor.off()
     else:
         right_motor.turn_speed()
-        if differential: 
-            right_motor.veer_speed()
-            left_motor.reverse()
-        else:      
-            right_motor.turn_speed()  
-            left_motor.off()
+        if differential: left_motor.reverse()
+        else:        left_motor.off()
 
 def rotate(clockwise, sensor, differential, timeout_ms):
     start = time.ticks_ms()
@@ -152,7 +144,6 @@ def rotate_time(clockwise, differential, timeout_ms):
     'Rotate for a fixed period of timeout ms, without a sensor-defined end state'
     start = time.ticks_ms()
     while time.ticks_diff(time.ticks_ms(), start) < timeout_ms:
-        check_stop_reset()
         spin(clockwise, differential)
     else:
         stop()
@@ -170,77 +161,25 @@ def corner_turn(bl, br, fr, fl):
         turn_90(rightturn, fr = fr, fl = fl)
         return rightturn
 
-def depot_sequence(rightturn, fr, fl, bl, br):
-    'Turns into depot, picks up package, and exits depot'
-    turn_90(rightturn, fr, fl)  #Turn into depot
-    rotate_time(rightturn, True, 70)
-    depot_drive(fr, fl, bl, br)
-    forwards_time(50)         #Drive until line ends
-    stop()
-    grab_servo.grab()
-    wait_ms(2000)
-                                           #Stop to pick up package
-                               
-    depot_drive(fr, fl, bl, br, reversing = True)          #Reverse until the three-point junction
-    turn_90(rightturn, fr, fl)               #Turn the same way as in entry to the depot
-
-
-# def yard_sequence(rightturn, fr, fl, bl, br):
-#     'Turns into yard, deposits package, and turns back to return to the start point'
-#     turn_90(rightturn, fr, fl)
-#     forwards_time(200)
-#     rotate_time(rightturn, True, 185)
-#     yard_drive(fr, fl, bl, br)
-#     stop()                              #Stop to deposit package
-#     grab_servo.open()
-#     wait_ms(2000)                               
-#     yard_drive(fr, fl, bl, br, reversing = True)
-#     if (rightturn and fl.value() == 1) or (not rightturn and fr.value()):
-#         turn_90(not rightturn, fr, fl)        # Not rightturn means it is continuing in same direction as it came
-#                                               ### Can add diff and see
-#     else:
-#         rotate_time(not rightturn, True, 150)
-#         turn_90(not rightturn, fr, fl)       ### ditto
-
-def yard_sequence(rightturn, fr, fl, bl, br):
-    'Turns into yard, deposits package, and turns back to return to the start point'
-    turn_90(rightturn, fr, fl)
-    forwards_time(200)
-    rotate_time(rightturn, True, 185)
-    yard_drive(fr, fl, bl, br)
-    stop()
-    forwards_time(200, reversing = True)
-    height_servo.lo()
-    wait_ms(1000)                              #Stop to deposit package
-    grab_servo.open()
-    wait_ms(2000)
-    height_servo.high()                              
-    yard_drive(fr, fl, bl, br, reversing = True)
-    leave_line(not rightturn, fr, fl)                                   # get off the yard line first
-    turn_90(not rightturn, fr, fl, differential = False)            # then find the main line
  
-def new_depot_sequence(rightturn, fr, fl, bl, br, upper = False):
+def new_depot_sequence(rightturn, fr, fl, bl, br):
     'Turns into depot, picks up package, and exits depot'
-    turn_90(rightturn, fr, fl)  #Turn into depot
-    rotate_time(rightturn, True, 90)
-    if upper:
-        height_servo.lo()
+    if bay_no == 0:
+        turn_90(rightturn, fr, fl)  #Turn into depot
     depot_drive(fr, fl, bl, br)         #Drive until line ends
     forwards_time(50)         #Drive forwards a little bit more
     stop()
     package_found = package_present()
     if package_found:
         grab_servo.grab()
-        magnetic_field_light()
         wait_ms(1000)                             #Pick up the package
-        if upper:
-            height_servo.high()
         depot_drive(fr, fl, bl, br, reversing = True)          #Reverse until the three-point junction
         turn_90(rightturn, fr, fl)               #Turn the opposite way as in entry to the depot
-                                      # Go deliver the package
+                                    # Go deliver the package
     else:                                                                                                                                    
         depot_drive(fr, fl, bl, br, reversing = True)          #Reverse until the three-point junction
-        turn_90(not rightturn, fr, fl, differential = True)               #Turn the same way as in entry to the depot
+        rotate_time(clockwise = not rightturn, differential=False,timeout_ms=300)
+        turn_90(not rightturn,fr, fl, timeout_ms=5000, differential=False)               #Turn the same way as in entry to the depot
                                                     #Needs changing to rightturn so that it always heads opposite to the way it came
                                                     #except in the case of package == 0        
     return package_found    
@@ -253,15 +192,15 @@ def new_yard_sequence(rightturn, fr, fl, bl, br, change_dir):
     yard_drive(fr, fl, bl, br)
     stop()                             
     forwards_time(150, reversing = True)  #Reverse to get the package into the yard
-    height_servo.lo()
-    wait_ms(1000)
     grab_servo.open()                     #Deposit package
-    light_turn_off()
-    wait_ms(1000)
-    height_servo.high()                           
+    wait_ms(1000)                            
     yard_drive(fr, fl, bl, br, reversing = True)
-    leave_line(rightturn if change_dir else not rightturn, fr, fl)            # get off the yard line first
-    turn_90(rightturn if change_dir else not rightturn, fr, fl, differential = False)       # then find the main line
+    if (rightturn and fl.value() == 1) or (not rightturn and fr.value()):
+        leave_line(rightturn if change_dir else not rightturn, fr, fl)            # get off the yard line first
+        ok = turn_90(rightturn if change_dir else not rightturn, fr, fl, differential = False)       # then find the main line
+    else:
+        leave_line(rightturn if change_dir else not rightturn, fr, fl)                                   # get off the yard line first
+        ok = turn_90(rightturn if change_dir else not rightturn, fr, fl, differential = False) 
 
 def junction_function(fr, fl , bl, br, upwards = False):
     flag = 0
@@ -313,7 +252,7 @@ def upper_depots(fr, fl, bl, br, rightdirection = True):
 
             if not package:
                 if pos < 6:
-                    package = new_depot_sequence(rightdirection, fr, fl, bl, br, upper = True)
+                    package = new_depot_sequence(rightdirection, fr, fl, bl, br)
                     if not package:
                         pos += 1
                 #### Exit sequence here
