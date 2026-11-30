@@ -15,7 +15,7 @@ def read_adc_voltage():
 
 def determine_pole():
     'reads the pole of a magnet near the sensor. returns "north", "south", or "neither"'
-    north_threshold = 2.2 # lower bound for a magnetic north pole
+    north_threshold = 2.2 # lower bound for a magnetic north pole 2.5
 
     south_threshold = 1.9 # upper bound for a magnetic south pole
 

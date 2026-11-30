@@ -1,5 +1,7 @@
 from machine import Pin, PWM
 
+#232 and 255
+
 class servo:
 
     MIN_DUTY = 1638 # 0
@@ -21,17 +23,17 @@ class servo:
        self.servo.duty_u16(duty)
     
     def close(self):
-        self.set_angle(255)
+        self.set_angle(200)
 
     def open(self):
-        self.set_angle(232)
+        self.set_angle(170)
 
     def grab(self):
         ##need grab angle from test
-        self.set_angle(255)
+        self.set_angle(210)
 
     def high(self):
-        self.set_angle(110)
+        self.set_angle(95)
 
     def lo(self):
         self.set_angle(185)

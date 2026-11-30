@@ -1,15 +1,15 @@
 from Servo import grab_servo, height_servo
 import time
 def closed_teeth():
-    grab_servo.set_angle(255)
+    grab_servo.set_angle(200)
 
 def open_teeth():
-    grab_servo.set_angle(232)
+    grab_servo.set_angle(170)
+#170 and 210
+
 
 def set_height():
-    height_servo.set_angle(110)
-# 220 and 245
-
+    height_servo.set_angle(95)
 
 def grab_angle_test():
 

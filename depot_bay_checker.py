@@ -27,32 +27,33 @@ def upper_depots(fr, fl, bl, br, rightdirection = True):
     stop()
     return found
 
-
-def reverse_to_three_point():
-    'Reverse along the line until the next three-point state'
-    while backl.value() or backr.value():          # clear the junction we're still on
-        check_stop_reset()
-        reverse_correction(frontr.value(), frontl.value())
+#### Needs editing completely
+def upper_depots(fr, fl, bl, br, rightdirection = True):
+    pos = 0
+    package = False
+    on_four_point = False            # True while still sitting on a four point already counted
     while True:
         check_stop_reset()
-        fr, fl, bl, br = frontr.value(), frontl.value(), backl.value(), backr.value()
-        if is_three_point(fr, fl, bl, br):
-            break
-        reverse_correction(fr, fl)
+        blv, brv = bl.value(), br.value()
+        new_four_point = bool(blv and brv)  #Triggers every time both of the rear sensors are 1
+
+        if not new_four_point:
+            on_four_point = False    # left the junction, so the next one counts as new
+
+        if new_four_point and not on_four_point:
+            on_four_point = True     # latch: handle each junction once
+
+            if not package:
+                if pos < 6:
+                    package = new_depot_sequence(rightdirection, fr, fl, bl, br, bay_no = pos, upper = True)
+                    if not package:
+                        pos += 1
+                #### Exit sequence here
+            else:
+                pos -= 1           
+                if pos < 0:      #This can be edited, but pos should be -1 at jnc
+                    break
+        normal_drive(fr, fl)       # reads the front sensors itself
+                                   # Using normal_drive as it takes the pin objects (frontr etc) directly
     stop()
-
-def depot_bay_checker():
-    'Checks all the bays in the depot until package is found'
-    bay_no = 0
-    while True:
-        check_stop_reset()
-        fr, fl, bl, br = frontr.value(), frontl.value(), backl.value(), backr.value()
-        if is_three_point(fr, fl, bl, br):
-            found = new_depot_sequence(br == 1, frontr, frontl, backl, backr, bay_no)
-            if found or bay_no == 5:
-                break
-            reverse_to_three_point()        # now sitting on the next junction
-            bay_no += 1
-        else:
-            normal_drive(frontr, frontl)
-    # return loop: see below
+    return pos

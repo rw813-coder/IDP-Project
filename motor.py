@@ -43,3 +43,8 @@ right_motor = Motor(dirPin=4, PWMPin=5)  # right motor
 
 def moving():
     return left_motor.speed > 0 or right_motor.speed > 0
+
+# def motor_running():
+#     while True:
+#         left_motor.off()
+#         right_motor.off()

@@ -82,17 +82,12 @@ def normal_drive(fr, fl):
     rv, lv = fr.value(), fl.value()
     correction(fr = rv, fl = lv)
 
-def reverse_drive(fr, fl):
-    'using corrective driving (correction function) with constantly updating inputs'
-    rv, lv = fr.value(), fl.value()
-    reverse_correction(fr = rv, fl = lv)
-
 def leave_line(clockwise, fr, fl, timeout_ms = 3000):
     'Spin in place until neither front sensor sees the line'
     start = time.ticks_ms()
     while fr.value() or fl.value():
         check_stop_reset()
-        spin(clockwise, True)
+        spin(clockwise, False)
         if time.ticks_diff(time.ticks_ms(), start) > timeout_ms:
             stop()
             return False
@@ -178,36 +173,35 @@ def yard_drive(fr, fl, bl, br, reversing = False):
             if blv and brv:
                 break
             correction(rv, lv)
+
     else:
-        flag = 0
+        flag = 0                    # phase 0: get clear of the yard end bar
         while True:
             check_stop_reset()
             rv, lv, blv, brv = fr.value(), fl.value(), bl.value(), br.value()
-            reverse_correction(rv, lv)
-            if not brv and not blv and flag == 0:
+            if not blv and not brv and flag == 0:
                 flag += 1
-            elif (brv or blv) and flag == 1:
-                flag += 1
-            elif not (brv ^ blv) and flag == 2:
+            elif (blv or brv) and flag == 1:                # square on the main line
                 break
+            reverse_correction(rv, lv)
     stop()
 
 def new_depot_sequence(rightturn, fr, fl, bl, br, bay_no, upper = False):
     'Turns into depot, picks up package, and exits depot'
+    if upper:
+        height_servo.lo()
+    if bay_no == 0:
+        turn_90(rightturn, fr, fl)  
     if not rightturn:
         if bay_no == 0:
-            turn_90(rightturn, fr, fl)  #Turn into depot
-            forwards_time(350)
-        else:
-            forwards_time(100)
+            forwards_time(500)
+        forwards_time(200)
         start_t = time.ticks_ms()       # drive forwards for up to 450 ms, or until a front sensor sees the line
-        while time.ticks_diff(time.ticks_ms(), start_t) < 500 and not (fr.value() or fl.value()):
+        while time.ticks_diff(time.ticks_ms(), start_t) < 200 and not (fr.value() or fl.value()):
             check_stop_reset()
             forwards()
         stop()
         turn_90(rightturn, fr, fl)
-    if upper:
-        height_servo.lo()
     depot_drive(fr, fl, bl, br, reversing = False)   #Drive until line ends
     forwards_time(50)         #Drive forwards a little bit more
     stop()
@@ -226,6 +220,8 @@ def new_depot_sequence(rightturn, fr, fl, bl, br, bay_no, upper = False):
             turn_90(rightturn, fr, fl)
             turn_90(rightturn, fr, fl)
         else:
+            forwards_time(200)
+            turn_90(rightturn, fr, fl)
             turn_90(rightturn, fr, fl)
             turn_90(rightturn, fr, fl)
     else:                                                                                                                                    
@@ -252,8 +248,8 @@ def new_yard_sequence(rightturn, fr, fl, bl, br, change_dir):
     wait_ms(1000)
     height_servo.high()                           
     yard_drive(fr, fl, bl, br, reversing = True)
-    forwards_time(50)
-    leave_line(rightturn if change_dir else not rightturn, fr, fl)            # get off the yard line first
+    # leave_line(rightturn if change_dir else not rightturn, fr, fl)            # get off the yard line first
+    rotate_time(rightturn if change_dir else not rightturn, True, 200)
     turn_90(rightturn if change_dir else not rightturn, fr, fl, timeout_ms = 5000, differential = False)       # then find the main line
 
 def junction_function(fr, fl , bl, br, upwards = False, pole = None):
@@ -271,14 +267,20 @@ def junction_function(fr, fl , bl, br, upwards = False, pole = None):
                 if blv and brv:
                     turn_90(pole == "north", fr, fl)
                 else:
-                    turn_90(brv == 1, fr, fl)
+                    right = brv == 1
+                    forwards_time(150)
+                    ###################################
+                    #### Drive forwards until the brv and blv are both 1
+                    #########################################
+                    turn_90(right, fr, fl, 5000, differential = True)
+                    forwards_time(50, reversing = True)
                     stop()
                     while sensor_value() != 1:      # wait here while the reading is 0
                         check_stop_reset()          # the button can still stop and reset the run
                         time.sleep_ms(10)
                     #### Read IR sensors here
                 flag += 1                                 # now skip the four-point after the turn
-            elif flag == 2 and blv and brv:
+            elif flag == 2 and (blv or brv):
                 flag += 1                                  # on the four-point
             elif flag == 3 and not blv and not brv:
                 break      
@@ -292,33 +294,30 @@ def junction_function(fr, fl , bl, br, upwards = False, pole = None):
     stop()
 
 
-#### Needs editing completely
 def upper_depots(fr, fl, bl, br, rightdirection = True):
-    pos = 0
-    package = False
-    on_four_point = False            # True while still sitting on a four point already counted
+    '''Checks upper bays in order until the package is found, then drives back
+    along the line and stops on the entry junction (the old "pos == -1").
+    Returns True if a package was picked up.'''
+    bay_no = 0
+    while True:
+        found = new_depot_sequence(rightdirection, fr, fl, bl, br, bay_no, upper = True)
+        if found or bay_no == 5:              # 6 bays: 0 to 5
+            break
+        bay_no += 1
+
+    # Return: junctions to arrive at = bay_no empty bays + the entry junction.
+    # Counting arrivals (rising edges) means it doesn't matter whether the robot
+    # is still sitting on the current bay's junction when we start.
+    arrivals = bay_no + 1
+    on_junction = bool(bl.value() or br.value())
     while True:
         check_stop_reset()
-        blv, brv = bl.value(), br.value()
-        new_four_point = bool(blv and brv)  #Triggers every time both of the rear sensors are 1
-
-        if not new_four_point:
-            on_four_point = False    # left the junction, so the next one counts as new
-
-        if new_four_point and not on_four_point:
-            on_four_point = True     # latch: handle each junction once
-
-            if not package:
-                if pos < 6:
-                    package = new_depot_sequence(rightdirection, fr, fl, bl, br, bay_no = pos, upper = True)
-                    if not package:
-                        pos += 1
-                #### Exit sequence here
-            else:
-                pos -= 1           
-                if pos < 0:      #This can be edited, but pos should be -1 at jnc
-                    break
-        normal_drive(fr, fl)       # reads the front sensors itself
-                                   # Using normal_drive as it takes the pin objects (frontr etc) directly
+        now = bool(bl.value() or br.value())
+        if now and not on_junction:           # just reached a new junction
+            arrivals -= 1
+            if arrivals == 0:
+                break
+        on_junction = now
+        normal_drive(fr, fl)
     stop()
-    return pos
+    return found

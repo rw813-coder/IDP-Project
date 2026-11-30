@@ -12,9 +12,9 @@ sens3 = 10
 sens4 = 11
 
 #Pin objects
-frontr = Pin(sens1, Pin.IN)  ##Front right
+frontr = Pin(sens3, Pin.IN)  ##Front right
 frontl = Pin(sens2, Pin.IN)  ##Front left
-backl = Pin(sens3, Pin.IN)  ##Back left
+backl = Pin(sens1, Pin.IN)  ##Back left
 backr = Pin(sens4, Pin.IN)  ##Back right
 
 package = False
@@ -51,7 +51,7 @@ def location_update(location, fr, fl, bl, br, three_step, corner):
 
 def delivery(location, in_pos, package_no, pole, YN, YS, south, correct_side = False):
     'Delivers the first and second packages, requires package = True and package_no to be 0 or 1'
-    last = None
+    # last = None
     while True:
         check_stop_reset()
         fr, fl, bl, br = frontr.value(), frontl.value(), backl.value(), backr.value()
@@ -119,6 +119,10 @@ def depot_bay_checker(rightturn):
         bay_no += 1
     skip_three_point() 
 
+    if bay_no > 2:
+        bay_no -= 2
+    else:
+        bay_no = 0
     while bay_no > 0:                         # return past the empty bays
         check_stop_reset()
         fr, fl, bl, br = frontr.value(), frontl.value(), backl.value(), backr.value()
