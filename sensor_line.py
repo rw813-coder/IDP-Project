@@ -19,16 +19,23 @@ backr = Pin(sens4, Pin.IN)  ##Back right
 
 package = False
 south = True    ### The initial direction, which is determined in the start up sequence, where south is the right hand side
-package_no = 0
+package_no = 2
 location = 0
 in_pos = True
-pole = "neither"
-YN, YS = 0, 0
+pole = "south"
+YN, YS = 1, 1
 
-start = True
+start = False
 
 def is_three_point(fr, fl, bl, br):
     return (fr and fl and bl and not br) or (fr and fl and br and not bl)
+
+def drive_time(ms):
+    'Line-follow for ms milliseconds without touching location'
+    start = time.ticks_ms()
+    while time.ticks_diff(time.ticks_ms(), start) < ms:
+        check_stop_reset()
+        normal_drive(frontr, frontl)
 
 def skip_three_point():
     while backl.value() or backr.value():
@@ -52,42 +59,41 @@ def location_update(location, fr, fl, bl, br, three_step, corner):
 
 def delivery(location, in_pos, package_no, pole, YN, YS, south, correct_side = False):
     'Delivers the first and second packages, requires package = True and package_no to be 0 or 1'
-    # last = None
     while True:
         check_stop_reset()
         fr, fl, bl, br = frontr.value(), frontl.value(), backl.value(), backr.value()
         three_point = is_three_point(fr, fl, bl, br)
 
-        # state = (location, three_point, in_pos, correct_side)
-        # if state != last:
-        #     print("loc", location, "3pt", three_point, "in_pos", in_pos, "correct_side", correct_side, "pole", pole)
-        #     last = state
-
         ### in_pos means need to switch sides, and then find depot, counting upwards
-        if correct_side or not in_pos:              
-        ### If correct side, it has already passed the junction, location will become 1 once corner_turn is executed
-        ## If in_pos, it doesn't need junction, but location counts down from 3 to 2 or 1.
-            target = YN + 1 if pole == "north" else YS + 1                      
+        if correct_side or not in_pos:
+            target = YN + 1 if pole == "north" else YS + 1
             if three_point and location == target:
                 if package_no == 0:
-                    new_yard_sequence(br == 1, frontr, frontl, backl, backr, change_dir = False) 
+                    new_yard_sequence(br == 1, frontr, frontl, backl, backr, change_dir = False)
                     ##Always continues the way it came to get to the second depot
                 else:
                     new_yard_sequence(br == 1, frontr, frontl, backl, backr, change_dir = in_pos)
-                    ##If in_pos is False, it has come from the same depot, so needs to continue straight to get to jnc
-                    ##Else it will turn around, going the way it came, to go to the junction
-                return location
-                #Package no += 1, package = False, and redefines in_pos after exiting
+                    ##If in_pos is False, it continues straight to the junction
+                    ##Else it turns around, going back to the junction
+
+                skip_three_point()          # get off the junction we just served
+
+                # Direction after the yard:
+                #   package 0 keeps its travel direction: up if correct_side, down otherwise
+                #   package 1 and above always head down toward the junction
+                going_up = correct_side and package_no == 0
+                return location + (1 if going_up else -1)
             else:
                 location = location_update(location, fr, fl, bl, br, 1 if correct_side else -1,
-                                           1 if correct_side else 0)    ### The 0 here should not be used
+                                           1 if correct_side else 0)
         else:
-        ### Needs to get past the junction, and then will be on the correct side
-            if three_point and location == 0:         ### May need edit here
+            ### Needs to get past the junction, and then will be on the correct side
+            if three_point and location == 0:
                 junction_function(frontr, frontl, backl, backr)
                 correct_side = True
             else:
                 location = location_update(location, fr, fl, bl, br, -1, 0)
+
 
 def search_for_package(location, in_pos):
     'Searches for the first and second packages, requires package = False and package_no to be 0 or 1 to run'
@@ -99,7 +105,6 @@ def search_for_package(location, in_pos):
         if correct_side:
             if three_point and location == 3:
                 pole = depot_bay_checker(br == 1)
-                wait_ms(3000)
                 return 2, pole
                 #package = True after exiting, location set to 2
             else:
@@ -121,18 +126,21 @@ def depot_bay_checker(rightturn):
         bay_no += 1
     skip_three_point() 
 
-    if bay_no > 2:
-        bay_no -= 2
+    if bay_no == 0:
+        drive_time(1500)            # drive past the depot junction, tune this value
     else:
-        bay_no = 0
-    while bay_no > 0:                         # return past the empty bays
-        check_stop_reset()
-        fr, fl, bl, br = frontr.value(), frontl.value(), backl.value(), backr.value()
-        if is_three_point(fr, fl, bl, br):
-            skip_three_point()
-            bay_no -= 1
+        if bay_no > 2:
+            bay_no -= 2
         else:
-            normal_drive(frontr, frontl)
+            bay_no = 0
+        while bay_no > 0:                         # return past the empty bays
+            check_stop_reset()
+            fr, fl, bl, br = frontr.value(), frontl.value(), backl.value(), backr.value()
+            if is_three_point(fr, fl, bl, br):
+                skip_three_point()
+                bay_no -= 1
+            else:
+                normal_drive(frontr, frontl)
     return pole
 
 
@@ -225,13 +233,19 @@ def drive():
         reset_state()
     
 def reset_state():
-    global location, package, package_no, in_pos, start, YN, YS
+    global location, package, package_no, in_pos, start, YN, YS, pole
+    # package = False
+    # location = 0
+    # package_no = 0
+    # in_pos = True
+    # start = True
+    # YN, YS = 0, 0
     package = False
+    package_no = 2
     location = 0
-    package_no = 0
     in_pos = True
-    start = True
-    YN, YS = 0, 0
+    pole = "south"
+    YN, YS = 1, 1
     grab_servo.open()
     height_servo.high()
     light_turn_off()

@@ -1,5 +1,5 @@
 from motor import left_motor, right_motor
-from hall_effect_sensor import package_present, determine_pole
+from hall_effect_sensor import package_present, determine_pole, read_pole_stable
 import time
 from initialization import check_stop_reset, wait_ms
 from Servo import grab_servo, height_servo
@@ -196,14 +196,18 @@ def new_depot_sequence(rightturn, fr, fl, bl, br, bay_no, upper = False):
     if not rightturn and not upper:
         if bay_no == 0:
             forwards_time(400)
-        forwards_time(200)
+        forwards_time(240)
         start_t = time.ticks_ms()       # drive forwards for up to 450 ms, or until a front sensor sees the line
-        while time.ticks_diff(time.ticks_ms(), start_t) < 300 and not (fr.value() or fl.value()):
+        number = 200 if bay_no == 2 else 350
+        while time.ticks_diff(time.ticks_ms(), start_t) < number and not (fr.value() or fl.value()):
             check_stop_reset()
             forwards()
         stop()
         turn_90(rightturn, fr, fl)
-    elif rightturn and not upper:                                          #### Much smaller corrections for the north side depots
+    elif rightturn and not upper:
+            if bay_no == 0:
+                forwards_time(200)
+            forwards_time(200)                                          #### Much smaller corrections for the north side depots
     #         start_t = time.ticks_ms()       # drive forwards for up to 450 ms, or until a front sensor sees the line
     #         while time.ticks_diff(time.ticks_ms(), start_t) < 200 and not (fr.value() or fl.value()):
     #             check_stop_reset()
@@ -211,25 +215,27 @@ def new_depot_sequence(rightturn, fr, fl, bl, br, bay_no, upper = False):
             if bay_no > 2:
                 forwards_time(300)
                 stop()
+            if fr.value() == 0 and fl.value() == 0:
                 turn_90(rightturn, fr, fl)
     elif upper:
         if bay_no == 0:
-            forwards_time(200)
+            forwards_time(600)
         # rotate_time(not rightturn, False, 200)
         start_t = time.ticks_ms()       # drive forwards for up to 450 ms, or until a front sensor sees the line
-        while time.ticks_diff(time.ticks_ms(), start_t) < 400 and not (fr.value() or fl.value()):
+        while time.ticks_diff(time.ticks_ms(), start_t) < 500 and not (fr.value() or fl.value()):
             check_stop_reset()
             forwards()
         stop()
         turn_90(rightturn, fr, fl)
 
     depot_drive(fr, fl, bl, br, reversing = False)   #Drive until line ends
-    forwards_time(50)         #Drive forwards a little bit more
+
+    forwards_time(150 if upper else 60)         #Drive forwards a little bit more
     stop()
     package_found = package_present()
     if package_found:
-        grab_servo.grab()
         pole = determine_pole()
+        grab_servo.grab()
         magnetic_field_light()
         wait_ms(1000)                             #Pick up the package
         if upper:
@@ -280,7 +286,7 @@ def junction_function(fr, fl , bl, br, upwards = False, pole = None):
     while True:
         check_stop_reset()
         blv, brv = bl.value(), br.value()
-        normal_drive(fr, fl)                           
+        drive_step(fr, fl, allow_gaps = True)                          
         if upwards:
             if flag == 0 and not brv and not blv:
                 flag = 1
@@ -289,13 +295,14 @@ def junction_function(fr, fl , bl, br, upwards = False, pole = None):
                 blv, brv = bl.value(), br.value()   #Re-read sensors after the sleep
                 if blv and brv:
                     turn_90(pole == "north", fr, fl)
+                    turn_90(pole == "north", fr, fl)
                 else:
                     right = brv == 1
 
                     start_t = time.ticks_ms()
                     while time.ticks_diff(time.ticks_ms(), start_t) < 400:
                         check_stop_reset()
-                        normal_drive(fr, fl)
+                        drive_step(fr, fl, allow_gaps = True)
 
                     turn_90(right, fr, fl, 5000, differential = True)
                     stop()
@@ -317,9 +324,9 @@ def junction_function(fr, fl , bl, br, upwards = False, pole = None):
                 break
     stop()
 
-def drive_through_gaps(fr, fl):
-    'Line-follow, but keep driving straight if both front sensors briefly read 0'
-    if not fr.value() and not fl.value():
+def drive_step(fr, fl, allow_gaps = False):
+    'Line-follow; only drive straight through a 0 0 gap if allow_gaps is True'
+    if allow_gaps and not fr.value() and not fl.value():
         forwards()
     else:
         normal_drive(fr, fl)
@@ -330,19 +337,21 @@ def upper_depots(fr, fl, bl, br, rightdirection = True):
     Returns True if a package was picked up.'''
     bay_no = 0
     while True:
-            # clear the junction we're still on
+        first_bay = (bay_no == 0)          # gaps only tolerated on the way to bay 0
+
+        # clear the junction we're still on
         while bl.value() or br.value():
             check_stop_reset()
-            drive_through_gaps(fr, fl)
+            drive_step(fr, fl, allow_gaps = first_bay)
 
-        # drive to the first bay junction
+        # drive to the next bay junction
         while not (bl.value() or br.value()):
             check_stop_reset()
-            drive_through_gaps(fr, fl)
-    
+            drive_step(fr, fl, allow_gaps = first_bay)
+
         stop()
         found, pole = new_depot_sequence(rightdirection, fr, fl, bl, br, bay_no, upper = True)
-        if found or bay_no == 5:              # 6 bays: 0 to 5
+        if found or bay_no == 5:
             break
         bay_no += 1
 
@@ -357,11 +366,11 @@ def upper_depots(fr, fl, bl, br, rightdirection = True):
     while True:
         check_stop_reset()
         now = bool(bl.value() or br.value())
-        if now and not on_junction:           # just reached a new junction
+        if now and not on_junction:
             arrivals -= 1
             if arrivals == 0:
                 break
         on_junction = now
-        normal_drive(fr, fl)
+        drive_step(fr, fl, allow_gaps = (arrivals == 1))
     stop()
     return found, pole
