@@ -23,20 +23,20 @@ class servo:
        self.servo.duty_u16(duty)
     
     def close(self):
-        self.set_angle(200)
+        self.set_angle(182)
 
     def open(self):
-        self.set_angle(170)
+        self.set_angle(156)
 
     def grab(self):
         ##need grab angle from test
-        self.set_angle(210)
+        self.set_angle(182)
 
     def high(self):
-        self.set_angle(95)
+        self.set_angle(85)
 
     def lo(self):
-        self.set_angle(185)
+        self.set_angle(170)
 
     def set_height(self,height):
         ##height in mm

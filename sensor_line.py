@@ -1,7 +1,7 @@
 from machine import Pin
 from movements import stop, normal_drive, corner_turn, new_yard_sequence, new_depot_sequence, upper_depots, junction_function
 import time
-from initialization import button_pressed, check_stop_reset, Stop
+from initialization import button_pressed, check_stop_reset, Stop, wait_ms
 from hall_effect_sensor import read_pole_stable
 from Servo import grab_servo, height_servo
 from led import light_turn_off
@@ -22,6 +22,7 @@ south = True    ### The initial direction, which is determined in the start up s
 package_no = 0
 location = 0
 in_pos = True
+pole = "neither"
 YN, YS = 0, 0
 
 start = True
@@ -97,8 +98,9 @@ def search_for_package(location, in_pos):
         three_point = is_three_point(fr, fl, bl, br)
         if correct_side:
             if three_point and location == 3:
-                depot_bay_checker(br == 1)
-                return 2
+                pole = depot_bay_checker(br == 1)
+                wait_ms(3000)
+                return 2, pole
                 #package = True after exiting, location set to 2
             else:
                 location = location_update(location, fr, fl, bl, br, 1, 1)
@@ -113,7 +115,7 @@ def depot_bay_checker(rightturn):
     'Checks all the bays in the depot until package is found'
     bay_no = 0
     while True:
-        found = new_depot_sequence(rightturn, frontr, frontl, backl, backr, bay_no)
+        found, pole = new_depot_sequence(rightturn, frontr, frontl, backl, backr, bay_no)
         if found or bay_no == 5:              # 6 bays: 0 to 5
             break
         bay_no += 1
@@ -131,10 +133,11 @@ def depot_bay_checker(rightturn):
             bay_no -= 1
         else:
             normal_drive(frontr, frontl)
+    return pole
 
 
 def drive(): 
-    global south, package, package_no, location, start, in_pos, YN, YS
+    global south, package, pole, package_no, location, start, in_pos, YN, YS
  
     try:
         while True:
@@ -162,7 +165,6 @@ def drive():
             else:
                 if package_no in (0,1):       ### The first two packaged delivered, ends 
                     if package:
-                        pole = read_pole_stable()
                         in_pos = south and pole == "north" or (not south) and pole == "south"
                         ###if in_pos, needs to switch sides, else stay on same side
                         location = delivery(location, in_pos, package_no, pole, YN, YS, south)
@@ -179,7 +181,7 @@ def drive():
                             #### Required to switch the side, if in_pos is now true it means it switched sides, and if
                             #### in_pos is false it means it is still on the same side
                     else:
-                        location = search_for_package(location, in_pos) #in_pos only important for package_no = 1, True for 0
+                        location, pole = search_for_package(location, in_pos) #in_pos only important for package_no = 1, True for 0
                         if not in_pos:
                             south = not south
                         package = True
@@ -187,7 +189,6 @@ def drive():
                ## The upper packages
                 elif package_no in (2, 3):
                     if package:
-                        pole = read_pole_stable()
                         junction_function(frontr, frontl, backl, backr, upwards = True, pole = pole)
                         location = 0
                         location = delivery(location, True, package_no, pole, YN, YS, south, correct_side = True)
@@ -202,7 +203,7 @@ def drive():
                         three_point = is_three_point(fr, fl, bl, br)
                         if three_point and location == 0:
                             junction_function(frontr, frontl, backl, backr, upwards = True)
-                            upper_depots(frontr, frontl, backl, backr, True if package_no == 2 else False)  #Should be generalised for sequential
+                            found, pole = upper_depots(frontr, frontl, backl, backr, True if package_no == 2 else False)  #Should be generalised for sequential
                             package = True
                         else:
                             location = location_update(location, fr, fl, bl, br, -1, 0)
