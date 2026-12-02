@@ -1,5 +1,5 @@
 from machine import Pin
-from movements import stop, normal_drive, corner_turn, new_yard_sequence, new_depot_sequence, upper_depots, junction_function
+from movements import stop, normal_drive, corner_turn, new_yard_sequence, new_depot_sequence, upper_depots, junction_function, rotate_time, turn_90
 import time
 from initialization import button_pressed, check_stop_reset, Stop, wait_ms
 from hall_effect_sensor import read_pole_stable
@@ -19,16 +19,19 @@ backr = Pin(sens4, Pin.IN)  ##Back right
 
 package = False
 south = True    ### The initial direction, which is determined in the start up sequence, where south is the right hand side
-package_no = 2
+package_no = 0
 location = 0
 in_pos = True
-pole = "south"
-YN, YS = 1, 1
+pole = "neither"
+YN, YS = 0, 0
 
-start = False
+start = True
 
 def is_three_point(fr, fl, bl, br):
     return (fr and fl and bl and not br) or (fr and fl and br and not bl)
+
+def is_four_point(fr, fl, bl, br):
+    return fr and fl and bl and br
 
 def drive_time(ms):
     'Line-follow for ms milliseconds without touching location'
@@ -124,6 +127,7 @@ def depot_bay_checker(rightturn):
         if found or bay_no == 5:              # 6 bays: 0 to 5
             break
         bay_no += 1
+    
     skip_three_point() 
 
     if bay_no == 0:
@@ -192,7 +196,11 @@ def drive():
                         location, pole = search_for_package(location, in_pos) #in_pos only important for package_no = 1, True for 0
                         if not in_pos:
                             south = not south
-                        package = True
+                        if pole == "neither":       # depot was empty
+                            package_no += 1         # skip this stage
+                            in_pos = False          # next search crosses the junction to the other depot
+                        else:
+                            package = True
 
                ## The upper packages
                 elif package_no in (2, 3):
@@ -209,10 +217,24 @@ def drive():
                             YN += 1
                     else:
                         three_point = is_three_point(fr, fl, bl, br)
-                        if three_point and location == 0:
+                        four_point = is_four_point(fr, fl, bl, br)
+                        if (three_point or four_point) and location == 0:
                             junction_function(frontr, frontl, backl, backr, upwards = True)
-                            found, pole = upper_depots(frontr, frontl, backl, backr, True if package_no == 2 else False)  #Should be generalised for sequential
-                            package = True
+                            found, pole = upper_depots(frontr, frontl, backl, backr, package_no == 2)
+                            if found:
+                                package = True
+                            elif package_no == 2:
+                                # right side empty: U-turn at the junction, then search the left side
+                                rotate_time(True, True, 300)                                    # kick clear of the line
+                                turn_90(True, frontr, frontl, 5000, differential = True)        # find the line again
+                                package_no = 3
+                                found, pole = upper_depots(frontr, frontl, backl, backr, False)
+                                if found:
+                                    package = True
+                                else:
+                                    package_no = 4                                              # both empty: exit sequence
+                            else:
+                                package_no = 4                                                  # left empty: exit sequence
                         else:
                             location = location_update(location, fr, fl, bl, br, -1, 0)
 
@@ -241,11 +263,12 @@ def reset_state():
     # start = True
     # YN, YS = 0, 0
     package = False
-    package_no = 2
+    package_no = 0
     location = 0
     in_pos = True
-    pole = "south"
-    YN, YS = 1, 1
+    pole = "neither"
+    start = True
+    YN, YS = 0, 0
     grab_servo.open()
     height_servo.high()
     light_turn_off()

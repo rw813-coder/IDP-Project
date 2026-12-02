@@ -9,7 +9,7 @@ def open_teeth():
 
 
 def set_height():
-    height_servo.set_angle(85)
+    height_servo.set_angle(60)
 
 def grab_angle_test():
 
