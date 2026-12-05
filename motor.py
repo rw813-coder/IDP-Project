@@ -13,22 +13,22 @@ class Motor:
         self.speed = 0
             
     def normal_speed(self, speed = 100):
-        self.mDir.value(0)                     # forward = 0 reverse = 1 motor
+        self.mDir.value(0)                     # forward = 0 reverse = 1
         self.pwm.duty_u16(int(65535 * speed / 100))  # speed range 0-100 motor
         self.speed = speed
 
-    def veer_speed(self, speed = 20):
-        self.mDir.value(0)                     # slower speed in the direction of the veer
+    def veer_speed(self, speed = 20):          #Slower speed in the direction of the veer
+        self.mDir.value(0)
         self.pwm.duty_u16(int(65535 * speed / 100))  
         self.speed = speed
 
-    def turn_speed(self, speed = 100):            # slower turn speed, will change this value later
+    def turn_speed(self, speed = 100):
         self.mDir.value(0)
         self.pwm.duty_u16(int(65535 * speed / 100))
         self.speed = speed
 
     def reverse(self, speed = 100):
-        self.mDir.value(1)
+        self.mDir.value(1)                   # forward = 0 reverse = 1
         self.pwm.duty_u16(int(65535 * speed / 100))
         self.speed = speed
 
@@ -37,14 +37,9 @@ class Motor:
         self.pwm.duty_u16(int(65535 * speed / 100))  
         self.speed = speed
 
-
 left_motor = Motor(dirPin=7, PWMPin=6)  # left motor
 right_motor = Motor(dirPin=4, PWMPin=5)  # right motor
 
 def moving():
+    'Checks if any movement is taking place (turning, driving normally, or veering) so the yellow LED can be made to flash'
     return left_motor.speed > 0 or right_motor.speed > 0
-
-# def motor_running():
-#     while True:
-#         left_motor.off()
-#         right_motor.off()

@@ -20,6 +20,7 @@ def button_pressed():
     return pressed
 
 def stop():
+    'Turns off both motors - redefined here to avoid circular import from movements'
     left_motor.off()
     right_motor.off()
 
@@ -27,6 +28,7 @@ class Stop(Exception):
     pass
 
 def check_stop_reset():
+    'Stops and resets if the button is pressed'
     if button_pressed():
         raise Stop
 

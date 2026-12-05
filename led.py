@@ -11,6 +11,7 @@ last_toggle = 0
 led_on = 1
 
 def update_led(timer):
+    'Uses timer to have the yellow led flash when moving and solid when not'
     global last_toggle, led_on
     if moving():
         now = time.ticks_ms()
@@ -26,12 +27,14 @@ _timer = Timer()
 _timer.init(period=50, mode=Timer.PERIODIC, callback = update_led)
 
 def light_turn_off(yellow_light_off = False):
+    'Turns off leds - yellow_light is false for calls after delivery in the yard sequence'
     led2.value(0)
     led3.value(0)
     if yellow_light_off:
         led1.value(0)
     
 def magnetic_field_light(pole = None):
+    'Red light for north, green light for south, neither for neither based on output of the determine_pole function'
     if pole is None:
         pole = determine_pole()
     if pole == "north":

@@ -1,8 +1,7 @@
 from machine import Pin
 from movements import stop, normal_drive, corner_turn, new_yard_sequence, new_depot_sequence, upper_depots, junction_function, rotate_time, turn_90
 import time
-from initialization import button_pressed, check_stop_reset, Stop, wait_ms
-from hall_effect_sensor import read_pole_stable
+from initialization import button_pressed, check_stop_reset, Stop
 from Servo import grab_servo, height_servo
 from led import light_turn_off
 
@@ -12,25 +11,27 @@ sens3 = 10
 sens4 = 11
 
 #Pin objects
-frontr = Pin(sens3, Pin.IN)  ##Front right
-frontl = Pin(sens2, Pin.IN)  ##Front left
-backl = Pin(sens1, Pin.IN)  ##Back left
-backr = Pin(sens4, Pin.IN)  ##Back right
+frontr = Pin(sens3, Pin.IN)  # Front right
+frontl = Pin(sens2, Pin.IN)  # Front left
+backl = Pin(sens1, Pin.IN)  # Back left
+backr = Pin(sens4, Pin.IN)  # Back right
 
 package = False
-south = True    ### The initial direction, which is determined in the start up sequence, where south is the right hand side
+south = True    # The initial direction, which is determined in the start up sequence, where south is the right hand side
 package_no = 0
 location = 0
 in_pos = True
-pole = "neither"
+pole = "neither" # Initialised to be a global variable as now returned by search_for_package functions
 YN, YS = 0, 0
 
 start = True
 
 def is_three_point(fr, fl, bl, br):
+    'Front two sensors and one of the side sensors'
     return (fr and fl and bl and not br) or (fr and fl and br and not bl)
 
 def is_four_point(fr, fl, bl, br):
+    'All four sensors on'
     return fr and fl and bl and br
 
 def drive_time(ms):
@@ -109,7 +110,7 @@ def search_for_package(location, in_pos):
             if three_point and location == 3:
                 pole = depot_bay_checker(br == 1)
                 return 2, pole
-                #package = True after exiting, location set to 2
+                # package becomes true after exiting, location set to 2
             else:
                 location = location_update(location, fr, fl, bl, br, 1, 1)
         else:
@@ -131,7 +132,7 @@ def depot_bay_checker(rightturn):
     skip_three_point() 
 
     if bay_no == 0:
-        drive_time(1500)            # drive past the depot junction, tune this value
+        drive_time(1500)            # drive past the depot junction - this value can be edited
     else:
         if bay_no > 2:
             bay_no -= 2
@@ -156,13 +157,13 @@ def drive():
 
             check_stop_reset()
 
-            #Used to check and define the states (True/False) - Booleans, not pins 
+            ### Used to check and define the states (True/False) - Booleans, not pins 
             fr = frontr.value()
             fl = frontl.value()
             bl = backl.value()
             br = backr.value()
 
-            ### Start sequence, exits with the first turn
+            ### Start sequence, exits with the first turn, defining the initial side
             if start == True:
                 if not fr and not fl:
                     turned_right = corner_turn(bl, br, frontr, frontl) # Initial right turn -  heading north
@@ -170,45 +171,42 @@ def drive():
                         south = not turned_right           
                         start = False
                         location = 1
-                        print(south)
                 else:
                     normal_drive(frontr, frontl)
 
             else:
-                if package_no in (0,1):       ### The first two packaged delivered, ends 
+                if package_no in (0,1):       ### The first two packages delivered, ends 
                     if package:
                         in_pos = south and pole == "north" or (not south) and pole == "south"
                         ###if in_pos, needs to switch sides, else stay on same side
                         location = delivery(location, in_pos, package_no, pole, YN, YS, south)
                         package_no += 1
                         package = False
+                        ### Required to switch the side based on polarity of delivered package
                         if pole == "south":
                             YS += 1
                             south = True
                         else:
                             YN += 1
                             south = False
-                        # if in_pos:
-                        #     south = not south 
-                            #### Required to switch the side, if in_pos is now true it means it switched sides, and if
-                            #### in_pos is false it means it is still on the same side
+
                     else:
-                        location, pole = search_for_package(location, in_pos) #in_pos only important for package_no = 1, True for 0
+                        location, pole = search_for_package(location, in_pos) # in_pos only important for package_no 1, set as default to True for 0
                         if not in_pos:
-                            south = not south
+                            south = not south       # in_pos means it has not switched sides to deliver - south stays same
                         if pole == "neither":       # depot was empty
                             package_no += 1         # skip this stage
                             in_pos = False          # next search crosses the junction to the other depot
                         else:
                             package = True
 
-               ## The upper packages
+               ### The upper packages
                 elif package_no in (2, 3):
                     if package:
                         junction_function(frontr, frontl, backl, backr, upwards = True, pole = pole)
                         location = 0
                         location = delivery(location, True, package_no, pole, YN, YS, south, correct_side = True)
-                        ## in_pos always True for turn, correct_side is true to ensure locations counted up
+                        ## in_pos always true for turn, correct_side is true to ensure locations counted up
                         package_no += 1
                         package = False
                         if pole == "south":
@@ -222,10 +220,10 @@ def drive():
                             junction_function(frontr, frontl, backl, backr, upwards = True)
                             found, pole = upper_depots(frontr, frontl, backl, backr, package_no == 2)
                             if found:
-                                package = True
+                                package = True          # Exits and runs junction function to deliver the package
                             elif package_no == 2:
                                 # right side empty: U-turn at the junction, then search the left side
-                                rotate_time(True, True, 300)                                    # kick clear of the line
+                                rotate_time(True, True, 300)                                    # clear the line
                                 turn_90(True, frontr, frontl, 5000, differential = True)        # find the line again
                                 package_no = 3
                                 found, pole = upper_depots(frontr, frontl, backl, backr, False)
@@ -238,7 +236,7 @@ def drive():
                         else:
                             location = location_update(location, fr, fl, bl, br, -1, 0)
 
-                ##Exit sequence, drive to junction and stop
+                ### Exit sequence, drive to junction and stop
                 else:
                     three_point = is_three_point(fr, fl, bl, br)
                     if three_point and location == -1:         
@@ -255,13 +253,8 @@ def drive():
         reset_state()
     
 def reset_state():
+    'Resets the variable to the start condition after button is pressed'
     global location, package, package_no, in_pos, start, YN, YS, pole
-    # package = False
-    # location = 0
-    # package_no = 0
-    # in_pos = True
-    # start = True
-    # YN, YS = 0, 0
     package = False
     package_no = 0
     location = 0

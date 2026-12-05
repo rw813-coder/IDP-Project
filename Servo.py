@@ -13,7 +13,7 @@ class servo:
         self.servo.freq(50)
 
     def set_angle(self, angle):
-       # Clamp angle in degrees
+       'Sets the clamp angle in degrees'
        if angle < 0:
            angle = 0
        if angle > 270:
@@ -22,34 +22,25 @@ class servo:
        duty = int(servo.MIN_DUTY + (angle / 270) * (servo.MAX_DUTY - servo.MIN_DUTY))
        self.servo.duty_u16(duty)
     
-    def close(self):
-        self.set_angle(188)
-
     def open(self):
-        self.set_angle(156)
+        'Sets angle corresponding to the open position of the grabber'
+        self.set_angle(145)
 
     def grab(self):
-        ##need grab angle from test
-        self.set_angle(188)
+        'Sets angle corresponding to the closed grab state of the grabber'
+        self.set_angle(190)
 
     def high(self):
+        'The standard height for grabbing packages from the lower depots'
         self.set_angle(85)
 
     def higher(self):
+        'The slightly higher position to prevent packages collected from the upper depots from hitting the ground'
         self.set_angle(60)
 
     def lo(self):
+        'The lowest possible position of the servo to grab the packages in the upper depots'
         self.set_angle(180)
-
-    def set_height(self,height):
-        ##height in mm
-        if height < 0:
-            height = 0
-        elif height > 30:
-            height = 30
-        duty = int(servo.MIN_DUTY + (height/ 30) * (servo.MAX_DUTY - servo.MIN_DUTY))
-        self.servo.duty_u16(duty)
-        return 1
 
 g_servo_pin = 13
 h_servo_pin = 15

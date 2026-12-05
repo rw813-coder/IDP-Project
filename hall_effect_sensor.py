@@ -14,7 +14,7 @@ def read_adc_voltage():
     return voltage
 
 def determine_pole():
-    'reads the pole of a magnet near the sensor. returns "north", "south", or "neither"'
+    'Reads the pole of a magnet near the sensor. returns "north", "south", or "neither"'
     north_threshold = 2.2 # lower bound for a magnetic north pole 2.5
 
     south_threshold = 1.9 # upper bound for a magnetic south pole
@@ -37,24 +37,3 @@ def package_present(samples=5, delay_ms=40):
             return True
         wait_ms(delay_ms)
     return False
-
-def read_pole_stable(samples=7, delay_ms=30, needed=4):
-    'Samples the sensor and returns "north" or "south" only if one of them appears at least `needed` times.'
-    north = south = 0
-    for _ in range(samples):
-        pole = determine_pole()
-        if pole == "north":
-            north += 1
-        elif pole == "south":
-            south += 1
-        wait_ms(delay_ms)
-    if north >= needed and north > south:
-        return "north"
-    if south >= needed and south > north:
-        return "south"
-    return "neither"
-
-# while True:
-#      x = determine_pole()
-#      print(x)
-#      time.sleep_ms(100)
